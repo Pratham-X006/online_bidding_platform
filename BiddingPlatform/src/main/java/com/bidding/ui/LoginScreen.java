@@ -48,7 +48,7 @@ public class LoginScreen {
         card.setAlignment(Pos.CENTER_LEFT);
 
         // Title
-        Label titleLabel = new Label("🔑  Welcome Back");
+        Label titleLabel = new Label("Welcome Back");
         titleLabel.setFont(Font.font("System", FontWeight.BOLD, 26));
         titleLabel.setTextFill(Color.WHITE);
 

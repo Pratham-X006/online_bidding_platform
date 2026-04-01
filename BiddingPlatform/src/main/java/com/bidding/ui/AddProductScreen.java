@@ -49,7 +49,7 @@ public class AddProductScreen {
         );
         card.setAlignment(Pos.CENTER_LEFT);
 
-        Label titleLabel = new Label("📦  List a New Product");
+        Label titleLabel = new Label("List a New Product");
         titleLabel.setFont(Font.font("System", FontWeight.BOLD, 24));
         titleLabel.setTextFill(Color.WHITE);
 
@@ -89,7 +89,7 @@ public class AddProductScreen {
         // Buttons
         HBox btnRow = new HBox(12);
 
-        Button submitBtn = new Button("🚀  List Product");
+        Button submitBtn = new Button("List Product");
         submitBtn.setPrefWidth(200);
         submitBtn.setPrefHeight(44);
         submitBtn.setFont(Font.font("System", FontWeight.BOLD, 14));
@@ -116,7 +116,7 @@ public class AddProductScreen {
 
             if (name.isEmpty() || priceText.isEmpty()) {
                 messageLabel.setTextFill(Color.web("#ff6b6b"));
-                messageLabel.setText("⚠ Product name and price are required.");
+                messageLabel.setText("Product name and price are required.");
                 return;
             }
 
@@ -125,17 +125,17 @@ public class AddProductScreen {
                 price = Double.parseDouble(priceText);
             } catch (NumberFormatException ex) {
                 messageLabel.setTextFill(Color.web("#ff6b6b"));
-                messageLabel.setText("❌ Please enter a valid price (e.g. 500.00).");
+                messageLabel.setText("Please enter a valid price (e.g. 500.00).");
                 return;
             }
 
             String error = MainApp.productService.addProduct(name, desc, price, user.getUserId());
             if (error != null) {
                 messageLabel.setTextFill(Color.web("#ff6b6b"));
-                messageLabel.setText("❌ " + error);
+                messageLabel.setText("ERROR: " + error);
             } else {
                 messageLabel.setTextFill(Color.web("#4ecca3"));
-                messageLabel.setText("✅ Product listed successfully! Returning to dashboard...");
+                messageLabel.setText("Product listed successfully! Returning to dashboard...");
                 javafx.animation.PauseTransition pause =
                     new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1.2));
                 pause.setOnFinished(ev -> MainApp.showDashboard());
@@ -178,7 +178,7 @@ public class AddProductScreen {
         backBtn.setFont(Font.font("System", 13));
         backBtn.setOnAction(e -> MainApp.showDashboard());
 
-        Label appName = new Label("🔨 BidPlatform");
+        Label appName = new Label("BidPlatform");
         appName.setFont(Font.font("System", FontWeight.BOLD, 16));
         appName.setTextFill(Color.WHITE);
 

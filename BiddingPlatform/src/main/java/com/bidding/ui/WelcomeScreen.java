@@ -33,7 +33,7 @@ public class WelcomeScreen {
         content.setStyle("-fx-background-color: linear-gradient(to bottom, #1a1a2e, #16213e, #0f3460);");
 
         // App Icon / Logo area
-        Label iconLabel = new Label("🔨");
+        Label iconLabel = new Label("🛒");
         iconLabel.setFont(Font.font("System", 72));
 
         // Title
@@ -64,8 +64,8 @@ public class WelcomeScreen {
         HBox buttonBox = new HBox(20);
         buttonBox.setAlignment(Pos.CENTER);
 
-        Button loginBtn = createStyledButton("🔑  Login", "#e94560", "#c73652");
-        Button registerBtn = createStyledButton("📝  Register", "#0f3460", "#1a4a80");
+        Button loginBtn = createStyledButton("Login", "#e94560", "#c73652");
+        Button registerBtn = createStyledButton("Register", "#0f3460", "#1a4a80");
         registerBtn.setStyle(registerBtn.getStyle() + "-fx-border-color: #e94560; -fx-border-width: 2px; -fx-border-radius: 8px;");
 
         loginBtn.setOnAction(e -> MainApp.showLoginScreen());

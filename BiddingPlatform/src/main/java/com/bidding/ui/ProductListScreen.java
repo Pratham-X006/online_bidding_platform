@@ -53,7 +53,7 @@ public class ProductListScreen {
         header.setAlignment(Pos.CENTER_LEFT);
 
         Label titleLabel = new Label(
-            user.getRole() == UserRole.SELLER ? "📋  My Product Listings" : "🔍  Browse Auctions"
+            user.getRole() == UserRole.SELLER ? "My Product Listings" : "Browse Auctions"
         );
         titleLabel.setFont(Font.font("System", FontWeight.BOLD, 24));
         titleLabel.setTextFill(Color.WHITE);
@@ -61,7 +61,7 @@ public class ProductListScreen {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button refreshBtn = new Button("🔄 Refresh");
+        Button refreshBtn = new Button("Refresh");
         refreshBtn.setStyle(
             "-fx-background-color: rgba(255,255,255,0.1); -fx-text-fill: white;" +
             "-fx-background-radius: 8px; -fx-cursor: hand;"
@@ -70,7 +70,7 @@ public class ProductListScreen {
 
         header.getChildren().addAll(titleLabel, spacer, refreshBtn);
 
-        // Products container (scrollable)
+        // Products container 
         ScrollPane scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
         scrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
@@ -279,7 +279,7 @@ public class ProductListScreen {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Label appName = new Label("🔨 BidPlatform");
+        Label appName = new Label("BidPlatform");
         appName.setFont(Font.font("System", FontWeight.BOLD, 16));
         appName.setTextFill(Color.WHITE);
 

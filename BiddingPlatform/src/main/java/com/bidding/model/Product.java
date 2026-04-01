@@ -30,7 +30,7 @@ public class Product {
         this.sellerId = sellerId;
     }
 
-    // Full constructor (used when loading from file)
+    // Full constructor 
     public Product(Integer productId, String name, String description,
                    Double basePrice, Double highestBid, String highestBidder,
                    AuctionStatus status, Integer sellerId) {
