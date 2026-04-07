@@ -1,13 +1,13 @@
 package com.bidding.service;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.bidding.enums.AuctionStatus;
 import com.bidding.model.Product;
 import com.bidding.util.DataStore;
 import com.bidding.util.FileManager;
 import com.bidding.util.IdGenerator;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Handles all product-related business logic:
@@ -28,7 +28,7 @@ public class ProductService {
      * Add a new product listing by a seller.
      * Returns null on success, error string on failure.
      */
-    public String addProduct(String name, String description, Double basePrice, Integer sellerId) {
+    public synchronized String addProduct(String name, String description, Double basePrice, Integer sellerId) {
         if (name == null || name.trim().isEmpty()) return "Product name cannot be empty.";
         if (basePrice == null || basePrice <= 0) return "Base price must be greater than 0.";
 
@@ -40,6 +40,15 @@ public class ProductService {
         FileManager.saveProducts(productStore.getAll());
 
         return null; // null = success
+    }
+
+    /**
+     * Refresh product data from file to detect changes made by other clients.
+     * Call this periodically or when UI needs to update.
+     */
+    public synchronized void reloadFromFile() {
+        List<Product> freshData = FileManager.reloadProducts();
+        productStore.setAll(freshData);
     }
 
     /**
@@ -88,10 +97,10 @@ public class ProductService {
     }
 
     /**
-     * Update a product in memory and persist to file.
+     * Update a product in memory and persist to file (thread-safe).
      * Used after a bid is placed or auction is closed.
      */
-    public void updateProduct(Product updated) {
+    public synchronized void updateProduct(Product updated) {
         List<Product> all = productStore.getAll();
         for (int i = 0; i < all.size(); i++) {
             if (all.get(i).getProductId().equals(updated.getProductId())) {
@@ -104,10 +113,10 @@ public class ProductService {
     }
 
     /**
-     * Close an auction — only the seller who owns it can close it.
+     * Close an auction — only the seller who owns it can close it (thread-safe).
      * Returns null on success, error string on failure.
      */
-    public String closeAuction(Integer productId, Integer sellerId) {
+    public synchronized String closeAuction(Integer productId, Integer sellerId) {
         Product product = findById(productId);
         if (product == null) return "Product not found.";
         if (!product.getSellerId().equals(sellerId)) return "You can only close your own auctions.";

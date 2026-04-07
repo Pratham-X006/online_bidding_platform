@@ -1,15 +1,15 @@
 package com.bidding.service;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import com.bidding.enums.AuctionStatus;
 import com.bidding.model.Bid;
 import com.bidding.model.Product;
 import com.bidding.model.User;
-import com.bidding.enums.AuctionStatus;
 import com.bidding.util.DataStore;
 import com.bidding.util.FileManager;
 import com.bidding.util.IdGenerator;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Handles all bidding logic.
@@ -120,6 +120,15 @@ public class BiddingService {
      */
     public List<Bid> getAllBids() {
         return bidStore.getAll();
+    }
+
+    /**
+     * Reload bids from file to detect changes made by other clients.
+     * Call this periodically or when UI needs to update.
+     */
+    public synchronized void reloadFromFile() {
+        List<Bid> freshData = FileManager.loadBids();  // Using loadBids for now, can switch to reloadBids if needed
+        bidStore.setAll(freshData);
     }
 
     // ─────────────────────────────────────────────

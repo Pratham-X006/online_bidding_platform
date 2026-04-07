@@ -8,6 +8,7 @@ import com.bidding.model.Product;
 import com.bidding.model.User;
 import com.bidding.service.AppContext;
 
+import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
@@ -21,15 +22,20 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.util.Duration;
 
 /**
  * Displays all products/auctions.
  * Buyers see "Place Bid" button on open auctions.
  * Sellers see "Close Auction" button on their own listings.
+ * Auto-refreshes every 3 seconds to detect changes from other clients.
  */
 public class ProductListScreen {
 
     private VBox root;
+    private VBox productsList;  // Keep reference to update dynamically
+    private User currentUser;   // Keep reference for refresh logic
+    private PauseTransition autoRefreshTimer;
 
     public ProductListScreen() {
         buildUI();
@@ -37,6 +43,7 @@ public class ProductListScreen {
 
     private void buildUI() {
         User user = AppContext.getCurrentUser();
+        this.currentUser = user;  // Store for refresh use
 
         root = new VBox(0);
         root.setStyle("-fx-background-color: linear-gradient(to bottom, #1a1a2e, #16213e, #0f3460);");
@@ -76,8 +83,8 @@ public class ProductListScreen {
         scrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
-        VBox productsList = new VBox(14);
-        productsList.setPadding(new Insets(4, 0, 4, 0));
+        this.productsList = new VBox(14);  // Use instance variable
+        this.productsList.setPadding(new Insets(4, 0, 4, 0));
 
         // Load products based on role
         List<Product> products;
@@ -118,6 +125,83 @@ public class ProductListScreen {
         VBox.setVgrow(pageScroll, Priority.ALWAYS);
 
         root.getChildren().addAll(navBar, pageScroll);
+
+        // Start auto-refresh timer to detect changes from other clients (every 3 seconds)
+        startAutoRefresh();
+    }
+
+    /**
+     * Starts a timer that automatically refreshes product data every 3 seconds.
+     * This allows detection of changes made by other client instances.
+     */
+    private void startAutoRefresh() {
+        autoRefreshTimer = new PauseTransition(Duration.seconds(3));
+        autoRefreshTimer.setOnFinished(e -> {
+            // Reload data from file
+            MainApp.productService.reloadFromFile();
+            MainApp.biddingService.reloadFromFile();
+            
+            // Update UI with fresh data
+            updateProductsList();
+            
+            // Restart the timer for continuous refresh
+            startAutoRefresh();
+        });
+        autoRefreshTimer.play();
+    }
+
+    /**
+     * Rebuilds the products list UI with fresh data.
+     * Called after reloading data to show changes.
+     */
+    private void updateProductsList() {
+        if (productsList == null || currentUser == null) {
+            return;
+        }
+
+        // Clear old products
+        productsList.getChildren().clear();
+
+        // Get fresh data based on user role
+        List<Product> products;
+        if (currentUser.getRole() == UserRole.SELLER) {
+            products = MainApp.productService.getProductsBySeller(currentUser.getUserId());
+        } else {
+            products = MainApp.productService.getAllProducts();
+        }
+
+        // Populate with new products
+        if (products.isEmpty()) {
+            Label emptyLabel = new Label(
+                currentUser.getRole() == UserRole.SELLER
+                    ? "You haven't listed any products yet.\nClick 'Add Product' to get started!"
+                    : "No auctions available right now.\nCheck back soon!"
+            );
+            emptyLabel.setTextFill(Color.web("#aaaaaa"));
+            emptyLabel.setFont(Font.font("System", 15));
+            emptyLabel.setWrapText(true);
+            emptyLabel.setStyle("-fx-text-alignment: center;");
+            VBox emptyBox = new VBox(emptyLabel);
+            emptyBox.setAlignment(Pos.CENTER);
+            emptyBox.setPadding(new Insets(60));
+            productsList.getChildren().add(emptyBox);
+        } else {
+            for (Product product : products) {
+                productsList.getChildren().add(buildProductCard(product, currentUser));
+            }
+        }
+    }
+
+    /**
+     * Stop the auto-refresh timer when screen is no longer visible.
+     */
+    /**
+     * Stop the auto-refresh timer when screen is no longer visible.
+     */
+    public void stopAutoRefresh() {
+        if (autoRefreshTimer != null) {
+            autoRefreshTimer.stop();
+        }
     }
 
     /**

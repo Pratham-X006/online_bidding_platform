@@ -8,6 +8,7 @@ import com.bidding.model.Product;
 import com.bidding.model.User;
 import com.bidding.service.AppContext;
 
+import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -21,15 +22,20 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.util.Duration;
 
 /**
  * Screen for buyers to place a bid on a specific product.
  * Uses async BidTask (multithreading) from BiddingService.
+ * Auto-refreshes every 2 seconds to show live bid updates.
  */
 public class PlaceBidScreen {
 
     private VBox root;
     private final Integer productId;
+    private PauseTransition autoRefreshTimer;
+    private VBox contentWrapper;  // Keep reference to content VBox for updates
+    private User currentUser;
 
     public PlaceBidScreen(Integer productId) {
         this.productId = productId;
@@ -38,6 +44,7 @@ public class PlaceBidScreen {
 
     private void buildUI() {
         User user = AppContext.getCurrentUser();
+        this.currentUser = user;  // Store for refresh use
         Product product = MainApp.productService.findById(productId);
 
         root = new VBox(0);
@@ -45,16 +52,16 @@ public class PlaceBidScreen {
 
         HBox navBar = buildNavBar(user);
 
-        VBox content = new VBox(24);
-        content.setPadding(new Insets(30));
-        VBox.setVgrow(content, Priority.ALWAYS);
+        this.contentWrapper = new VBox(24);  // Store reference for updates
+        this.contentWrapper.setPadding(new Insets(30));
+        VBox.setVgrow(this.contentWrapper, Priority.ALWAYS);
 
         if (product == null) {
             Label errLabel = new Label("❌ Product not found.");
             errLabel.setTextFill(Color.web("#ff6b6b"));
             errLabel.setFont(Font.font("System", 18));
-            content.getChildren().add(errLabel);
-            root.getChildren().addAll(navBar, content);
+            contentWrapper.getChildren().add(errLabel);
+            root.getChildren().addAll(navBar, contentWrapper);
             return;
         }
 
@@ -204,12 +211,110 @@ public class PlaceBidScreen {
         // ── Bid History ──
         VBox historyCard = buildBidHistoryCard(product);
 
-        content.getChildren().addAll(productCard, bidCard, historyCard);
-        root.getChildren().addAll(navBar, new ScrollPane(content) {{
+        contentWrapper.getChildren().addAll(productCard, bidCard, historyCard);
+        root.getChildren().addAll(navBar, new ScrollPane(contentWrapper) {{
             setFitToWidth(true);
             setStyle("-fx-background: transparent; -fx-background-color: transparent;");
             VBox.setVgrow(this, Priority.ALWAYS);
         }});
+
+        // Start auto-refresh timer to show live bid updates (every 2 seconds)
+        startAutoRefresh();
+    }
+
+    /**
+     * Starts a timer that automatically refreshes bid and product data every 2 seconds.
+     * This allows seeing live bid updates from other bidders.
+     */
+    private void startAutoRefresh() {
+        autoRefreshTimer = new PauseTransition(Duration.seconds(2));
+        autoRefreshTimer.setOnFinished(e -> {
+            // Reload data from file to get latest bids and product info
+            MainApp.productService.reloadFromFile();
+            MainApp.biddingService.reloadFromFile();
+            
+            // Update UI with fresh data
+            updateBidDisplay();
+            
+            // Restart the timer for continuous refresh
+            startAutoRefresh();
+        });
+        autoRefreshTimer.play();
+    }
+
+    /**
+     * Updates the bid history and product info display with fresh data.
+     */
+    private void updateBidDisplay() {
+        if (contentWrapper == null) {
+            return;
+        }
+
+        Product product = MainApp.productService.findById(productId);
+        if (product == null) {
+            return;
+        }
+
+        // Rebuild only the product info and history cards (indices 0 and 2)
+        // Keep the bid input card (index 1) unchanged
+        VBox newProductCard = buildProductInfoCard(product);
+        VBox newHistoryCard = buildBidHistoryCard(product);
+
+        // Replace the product card (index 0) and history card (index 2)
+        if (contentWrapper.getChildren().size() >= 3) {
+            contentWrapper.getChildren().set(0, newProductCard);
+            contentWrapper.getChildren().set(2, newHistoryCard);
+        }
+    }
+
+    /**
+     * Builds the product info card (extracted from buildUI).
+     */
+    private VBox buildProductInfoCard(Product product) {
+        VBox productCard = new VBox(10);
+        productCard.setPadding(new Insets(22));
+        productCard.setMaxWidth(700);
+        productCard.setStyle(
+            "-fx-background-color: rgba(255,255,255,0.07);" +
+            "-fx-background-radius: 14px;"
+        );
+
+        Label productTitle = new Label("🏷  " + product.getName());
+        productTitle.setFont(Font.font("System", FontWeight.BOLD, 22));
+        productTitle.setTextFill(Color.WHITE);
+
+        Label productDesc = new Label(
+            product.getDescription().isEmpty() ? "No description provided." : product.getDescription()
+        );
+        productDesc.setTextFill(Color.web("#aaaaaa"));
+        productDesc.setWrapText(true);
+
+        HBox priceInfo = new HBox(30);
+        priceInfo.setAlignment(Pos.CENTER_LEFT);
+
+        VBox basePriceBox = buildInfoBox("Starting Price", "₹" + String.format("%.2f", product.getBasePrice()), "#888899");
+        VBox highBidBox = buildInfoBox("Current Highest Bid", "₹" + String.format("%.2f", product.getHighestBid()), "#4ecca3");
+        VBox bidderBox = buildInfoBox("Current Leader", product.getHighestBidder(), "#f7b731");
+
+        boolean isOpen = product.getStatus() == AuctionStatus.OPEN;
+        VBox statusBox = buildInfoBox("Status", isOpen ? "OPEN" : "CLOSED", isOpen ? "#4ecca3" : "#ff6b6b");
+
+        priceInfo.getChildren().addAll(basePriceBox, highBidBox, bidderBox, statusBox);
+        productCard.getChildren().addAll(productTitle, productDesc, priceInfo);
+
+        return productCard;
+    }
+
+    /**
+     * Stop the auto-refresh timer when screen is no longer visible.
+     */
+    /**
+     * Stop the auto-refresh timer when screen is no longer visible.
+     */
+    public void stopAutoRefresh() {
+        if (autoRefreshTimer != null) {
+            autoRefreshTimer.stop();
+        }
     }
 
     private VBox buildBidHistoryCard(Product product) {

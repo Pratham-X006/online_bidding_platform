@@ -1,12 +1,22 @@
 package com.bidding.util;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.FileReader;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.RandomAccessFile;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.util.ArrayList;
+import java.util.List;
+
 import com.bidding.model.Bid;
 import com.bidding.model.Product;
 import com.bidding.model.User;
-
-import java.io.*;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Handles all file I/O for the application.
@@ -70,16 +80,45 @@ public class FileManager {
     // ─────────────────────────────────────────────
 
     /**
-     * Save all products to file using BufferedWriter.
+     * Save all products to file using BufferedWriter with file locking.
+     * Prevents corruption when multiple clients write simultaneously.
      */
     public static void saveProducts(List<Product> products) {
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(PRODUCTS_FILE))) {
+        RandomAccessFile raf = null;
+        FileLock lock = null;
+        try {
+            // Open file in read-write mode and acquire lock
+            raf = new RandomAccessFile(PRODUCTS_FILE, "rw");
+            FileChannel channel = raf.getChannel();
+            
+            // Attempt to acquire exclusive lock (blocks until available)
+            lock = channel.lock();
+            
+            // Clear file and write products
+            raf.setLength(0);
+            raf.seek(0);
+            
             for (Product p : products) {
-                bw.write(p.toCsvLine());
-                bw.newLine();
+                raf.writeBytes(p.toCsvLine() + System.lineSeparator());
             }
+            
         } catch (IOException e) {
             System.err.println("Error saving products: " + e.getMessage());
+        } finally {
+            if (lock != null) {
+                try {
+                    lock.release();
+                } catch (IOException e) {
+                    System.err.println("Error releasing product file lock: " + e.getMessage());
+                }
+            }
+            if (raf != null) {
+                try {
+                    raf.close();
+                } catch (IOException e) {
+                    System.err.println("Error closing product file: " + e.getMessage());
+                }
+            }
         }
     }
 
@@ -109,16 +148,45 @@ public class FileManager {
     // ─────────────────────────────────────────────
 
     /**
-     * Save all bids to file using BufferedWriter.
+     * Save all bids to file using RandomAccessFile with file locking.
+     * Prevents corruption when multiple clients write simultaneously.
      */
     public static void saveBids(List<Bid> bids) {
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(BIDS_FILE))) {
+        RandomAccessFile raf = null;
+        FileLock lock = null;
+        try {
+            // Open file in read-write mode and acquire lock
+            raf = new RandomAccessFile(BIDS_FILE, "rw");
+            FileChannel channel = raf.getChannel();
+            
+            // Attempt to acquire exclusive lock (blocks until available)
+            lock = channel.lock();
+            
+            // Clear file and write bids
+            raf.setLength(0);
+            raf.seek(0);
+            
             for (Bid b : bids) {
-                bw.write(b.toCsvLine());
-                bw.newLine();
+                raf.writeBytes(b.toCsvLine() + System.lineSeparator());
             }
+            
         } catch (IOException e) {
             System.err.println("Error saving bids: " + e.getMessage());
+        } finally {
+            if (lock != null) {
+                try {
+                    lock.release();
+                } catch (IOException e) {
+                    System.err.println("Error releasing bids file lock: " + e.getMessage());
+                }
+            }
+            if (raf != null) {
+                try {
+                    raf.close();
+                } catch (IOException e) {
+                    System.err.println("Error closing bids file: " + e.getMessage());
+                }
+            }
         }
     }
 
@@ -178,5 +246,101 @@ public class FileManager {
         } catch (IOException e) {
             System.err.println("RAF append error: " + e.getMessage());
         }
+    }
+
+    // ─────────────────────────────────────────────
+    // RELOAD METHODS - For detecting external changes
+    // ─────────────────────────────────────────────
+
+    /**
+     * Reload products from file with shared read lock.
+     * Used to detect changes made by other clients.
+     */
+    public static List<Product> reloadProducts() {
+        List<Product> products = new ArrayList<>();
+        File file = new File(PRODUCTS_FILE);
+        if (!file.exists()) return products;
+
+        RandomAccessFile raf = null;
+        FileLock lock = null;
+        try {
+            raf = new RandomAccessFile(file, "r");
+            FileChannel channel = raf.getChannel();
+            
+            // Acquire shared lock (multiple readers allowed)
+            lock = channel.lock(0, Long.MAX_VALUE, true);
+            
+            raf.seek(0);
+            String line;
+            while ((line = raf.readLine()) != null) {
+                if (!line.trim().isEmpty()) {
+                    products.add(Product.fromCsvLine(line));
+                }
+            }
+        } catch (IOException e) {
+            System.err.println("Error reloading products: " + e.getMessage());
+        } finally {
+            if (lock != null) {
+                try {
+                    lock.release();
+                } catch (IOException e) {
+                    System.err.println("Error releasing read lock on products: " + e.getMessage());
+                }
+            }
+            if (raf != null) {
+                try {
+                    raf.close();
+                } catch (IOException e) {
+                    System.err.println("Error closing products file: " + e.getMessage());
+                }
+            }
+        }
+        return products;
+    }
+
+    /**
+     * Reload bids from file with shared read lock.
+     * Used to detect changes made by other clients.
+     */
+    public static List<Bid> reloadBids() {
+        List<Bid> bids = new ArrayList<>();
+        File file = new File(BIDS_FILE);
+        if (!file.exists()) return bids;
+
+        RandomAccessFile raf = null;
+        FileLock lock = null;
+        try {
+            raf = new RandomAccessFile(file, "r");
+            FileChannel channel = raf.getChannel();
+            
+            // Acquire shared lock (multiple readers allowed)
+            lock = channel.lock(0, Long.MAX_VALUE, true);
+            
+            raf.seek(0);
+            String line;
+            while ((line = raf.readLine()) != null) {
+                if (!line.trim().isEmpty()) {
+                    bids.add(Bid.fromCsvLine(line));
+                }
+            }
+        } catch (IOException e) {
+            System.err.println("Error reloading bids: " + e.getMessage());
+        } finally {
+            if (lock != null) {
+                try {
+                    lock.release();
+                } catch (IOException e) {
+                    System.err.println("Error releasing read lock on bids: " + e.getMessage());
+                }
+            }
+            if (raf != null) {
+                try {
+                    raf.close();
+                } catch (IOException e) {
+                    System.err.println("Error closing bids file: " + e.getMessage());
+                }
+            }
+        }
+        return bids;
     }
 }

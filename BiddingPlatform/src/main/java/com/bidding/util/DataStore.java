@@ -19,51 +19,61 @@ public class DataStore<T> {
     }
 
     /**
-     * Add a new item to the store.
+     * Reloads data from file to detect external changes made by other clients.
      */
-    public void add(T item) {
+    public void reloadFromFile(java.util.function.Supplier<List<T>> fileLoader) {
+        synchronized (items) {
+            items.clear();
+            items.addAll(fileLoader.get());
+        }
+    }
+
+    /**
+     * Add a new item to the store (thread-safe).
+     */
+    public synchronized void add(T item) {
         items.add(item);
     }
 
     /**
-     * Remove an item from the store.
+     * Remove an item from the store (thread-safe).
      */
-    public void remove(T item) {
+    public synchronized void remove(T item) {
         items.remove(item);
     }
 
     /**
-     * Get all items in the store.
+     * Get all items in the store (thread-safe).
      */
-    public List<T> getAll() {
+    public synchronized List<T> getAll() {
         return new ArrayList<>(items); // Return a copy to prevent external mutation
     }
 
     /**
-     * Replace all items (used after reloading from file).
+     * Replace all items (used after reloading from file) - thread-safe.
      */
-    public void setAll(List<T> newItems) {
+    public synchronized void setAll(List<T> newItems) {
         this.items = new ArrayList<>(newItems);
     }
 
     /**
-     * Clear all items.
+     * Clear all items (thread-safe).
      */
-    public void clear() {
+    public synchronized void clear() {
         items.clear();
     }
 
     /**
-     * Get count of items.
+     * Get count of items (thread-safe).
      */
-    public int size() {
+    public synchronized int size() {
         return items.size();
     }
 
     /**
-     * Check if store is empty.
+     * Check if store is empty (thread-safe).
      */
-    public boolean isEmpty() {
+    public synchronized boolean isEmpty() {
         return items.isEmpty();
     }
 }
