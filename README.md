@@ -145,7 +145,7 @@ All data files are created automatically in a `data/` folder in your working dir
 
 ---
 
-## Academic Notes
+## Academic Notes uu
 
 This project demonstrates:
 - **Clean Architecture** — separated layers: model, service, util, ui
